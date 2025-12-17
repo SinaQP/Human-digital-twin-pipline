@@ -2,27 +2,32 @@
 from app.database import mongodb
 
 
-async def check_health() -> dict[str, str]:
-    """
-    Check application and MongoDB health status.
+class HealthService:
+    """Service for checking application and database health status."""
     
-    Returns:
-        Dictionary with 'status' and 'mongo' keys indicating health status.
-    """
-    status = "ok"
-    mongo_status = "ok"
+    async def check_health(self) -> dict[str, str]:
+        status = "ok"
+        mongo_status = await self._check_mongo_connection()
+        
+        return {
+            "status": status,
+            "mongo": mongo_status
+        }
     
-    # Check MongoDB connection
-    if mongodb.client is None or mongodb.database is None:
-        mongo_status = "error"
-    else:
+    async def _check_mongo_connection(self) -> str:
+        is_mongo_connected = mongodb.client is not None and mongodb.database is not None
+        if not is_mongo_connected:
+            return "error"
+        
         try:
-            # Ping MongoDB to verify connection
             await mongodb.client.admin.command('ping')
+            return "ok"
         except Exception:
-            mongo_status = "error"
-    
-    return {
-        "status": status,
-        "mongo": mongo_status
-    }
+            return "error"
+
+
+_health_service = HealthService()
+
+
+async def check_health() -> dict[str, str]:
+    return await _health_service.check_health()

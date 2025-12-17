@@ -5,6 +5,10 @@ from app.modules.ingestion.dtos import UploadResponse
 
 router = APIRouter()
 
+SUPPORTED_FORMATS = ["long", "wide"]
+DEFAULT_FILENAME = "unknown"
+DEFAULT_CONTENT_TYPE = "text/csv"
+
 
 @router.post(
     "/ingest/upload",
@@ -28,33 +32,25 @@ async def upload_data_file(
     file: UploadFile = File(..., description="Data file to upload (CSV format)"),
     format: str = Query(..., description="Data format: 'long' or 'wide'", examples=["long"]),
 ) -> UploadResponse:
-    """
-    Upload and process a data file.
-    
-    Args:
-        file: The uploaded file (multipart/form-data)
-        format: Data format ('long' or 'wide')
-    
-    Returns:
-        UploadResponse with ingestion_id and processing statistics
-    """
-    # Validate format
-    if format not in ["long", "wide"]:
+    is_valid_format = format in SUPPORTED_FORMATS
+    if not is_valid_format:
         raise HTTPException(
             status_code=400,
-            detail=f"Invalid format: {format}. Supported formats: 'long', 'wide'"
+            detail=f"Invalid format: {format}. Supported formats: {', '.join(SUPPORTED_FORMATS)}"
         )
     
     try:
         file_content = await file.read()
+        filename = file.filename or DEFAULT_FILENAME
+        content_type = file.content_type or DEFAULT_CONTENT_TYPE
         
-        result = await upload_file(
+        upload_response = await upload_file(
             file_content=file_content,
-            filename=file.filename or "unknown",
-            content_type=file.content_type or "text/csv",
+            filename=filename,
+            content_type=content_type,
             format=format
         )
-        return result
+        return upload_response
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:

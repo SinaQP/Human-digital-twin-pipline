@@ -14,7 +14,6 @@ from app.modules.ingestion.dtos import (
 
 
 def to_ingestion_stats_dto(schema: IngestionStatsSchema) -> IngestionStats:
-    """Convert IngestionStats schema to IngestionStats DTO."""
     return IngestionStats(
         rows_read=schema.rows_read,
         rows_inserted=schema.rows_inserted,
@@ -23,7 +22,6 @@ def to_ingestion_stats_dto(schema: IngestionStatsSchema) -> IngestionStats:
 
 
 def to_ingestion_stats_schema(dto: IngestionStats) -> IngestionStatsSchema:
-    """Convert IngestionStats DTO to IngestionStats schema."""
     return IngestionStatsSchema(
         rows_read=dto.rows_read,
         rows_inserted=dto.rows_inserted,
@@ -32,7 +30,6 @@ def to_ingestion_stats_schema(dto: IngestionStats) -> IngestionStatsSchema:
 
 
 def to_ingestion_dto(schema: Ingestion) -> IngestionOut:
-    """Convert Ingestion schema to IngestionOut DTO."""
     return IngestionOut(
         id=schema._id,
         created_at=schema.created_at,
@@ -45,7 +42,6 @@ def to_ingestion_dto(schema: Ingestion) -> IngestionOut:
 
 
 def from_ingestion_create(dto: IngestionCreate) -> Ingestion:
-    """Convert IngestionCreate DTO to Ingestion schema."""
     return Ingestion(
         filename=dto.filename,
         content_type=dto.content_type,
@@ -56,7 +52,6 @@ def from_ingestion_create(dto: IngestionCreate) -> Ingestion:
 
 
 def to_raw_measurement_dto(schema: RawMeasurement) -> RawMeasurementOut:
-    """Convert RawMeasurement schema to RawMeasurementOut DTO."""
     return RawMeasurementOut(
         id=schema._id,
         ingestion_id=schema.ingestion_id,
@@ -68,7 +63,6 @@ def to_raw_measurement_dto(schema: RawMeasurement) -> RawMeasurementOut:
 
 
 def from_raw_measurement_create(dto: RawMeasurementCreate) -> RawMeasurement:
-    """Convert RawMeasurementCreate DTO to RawMeasurement schema."""
     return RawMeasurement(
         ingestion_id=dto.ingestion_id,
         subject_id=dto.subject_id,

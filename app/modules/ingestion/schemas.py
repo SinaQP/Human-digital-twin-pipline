@@ -19,7 +19,7 @@ class Ingestion(BaseModel):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     filename: str
     content_type: str
-    format: str  # "long" or "wide"
+    format: str
     status: str = "stored_raw"
     stats: IngestionStats = Field(default_factory=IngestionStats)
     
