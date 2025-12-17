@@ -48,3 +48,11 @@ class RawMeasurementCreate(RawMeasurementBase):
 class RawMeasurementOut(WithId, RawMeasurementBase):
     """DTO for raw measurement output."""
     pass
+
+
+class UploadResponse(MongoDTO):
+    """Response DTO for file upload endpoint."""
+    ingestion_id: PyObjectId = Field(..., description="ID of the created ingestion record", examples=["656a1234567890abcdef1234"])
+    rows_read: int = Field(..., description="Number of rows read from the file", examples=[12000])
+    rows_inserted: int = Field(..., description="Number of rows successfully inserted", examples=[11980])
+    rows_failed: int = Field(..., description="Number of rows that failed to insert", examples=[20])
