@@ -22,7 +22,9 @@ class PreprocessJobStats(MongoDTO):
     """Statistics DTO for preprocessing jobs (nested DTO)."""
     subjects: int = Field(default=0, description="Number of subjects processed", examples=[0])
     windows_written: int = Field(default=0, description="Number of windows written", examples=[0])
-    rows_read: int = Field(default=0, description="Number of rows read", examples=[0])
+    rows_read: int = Field(default=0, description="Number of rows read (deprecated, use window_docs_scanned)", examples=[0])
+    raw_docs_total: int = Field(default=0, description="Total number of raw documents in ingestion", examples=[360])
+    window_docs_scanned: int = Field(default=0, description="Total number of raw documents scanned across all windows (may include duplicates if windows overlap)", examples=[360])
     feature_keys: List[str] = Field(
         default_factory=list,
         description="Sorted list of all feature keys generated",

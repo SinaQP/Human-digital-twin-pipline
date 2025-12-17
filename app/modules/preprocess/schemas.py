@@ -19,6 +19,8 @@ class PreprocessJobStats(BaseModel):
     subjects: int = 0
     windows_written: int = 0
     rows_read: int = 0
+    raw_docs_total: int = 0
+    window_docs_scanned: int = 0
     feature_keys: List[str] = Field(default_factory=list, description="Sorted list of all feature keys generated")
 
 

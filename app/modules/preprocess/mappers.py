@@ -40,6 +40,8 @@ def to_preprocess_job_stats_dto(schema: PreprocessJobStatsSchema) -> PreprocessJ
         subjects=schema.subjects,
         windows_written=schema.windows_written,
         rows_read=schema.rows_read,
+        raw_docs_total=schema.raw_docs_total,
+        window_docs_scanned=schema.window_docs_scanned,
         feature_keys=schema.feature_keys,
     )
 
@@ -50,6 +52,8 @@ def to_preprocess_job_stats_schema(dto: PreprocessJobStats) -> PreprocessJobStat
         subjects=dto.subjects,
         windows_written=dto.windows_written,
         rows_read=dto.rows_read,
+        raw_docs_total=dto.raw_docs_total,
+        window_docs_scanned=dto.window_docs_scanned,
         feature_keys=dto.feature_keys,
     )
 

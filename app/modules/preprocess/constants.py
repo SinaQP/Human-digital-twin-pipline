@@ -1,4 +1,5 @@
 """Constants for preprocess module."""
+from datetime import datetime
 
 DEFAULT_TARGET_SIGNAL = "HR"
 
@@ -16,3 +17,5 @@ SUPPORTED_AGGREGATIONS = {
     "max": "max",
     "last": "last",
 }
+
+UNIX_EPOCH = datetime(1970, 1, 1)

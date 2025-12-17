@@ -20,6 +20,7 @@ from app.modules.preprocess.constants import (
     JOB_STATUS_DONE,
     JOB_STATUS_FAILED,
     SUPPORTED_AGGREGATIONS,
+    UNIX_EPOCH,
 )
 from app.common.types import PyObjectId
 
@@ -90,11 +91,16 @@ class PreprocessService:
         try:
             await self._update_job_status(db, job_id, JOB_STATUS_RUNNING)
             
+            object_id = self._to_object_id(ingestion_id)
+            raw_docs_total = await db.raw_measurements.count_documents({"ingestion_id": object_id})
+            
             subject_ids = await self._get_subject_ids(ingestion_id, db)
             stats = PreprocessJobStats(
                 subjects=len(subject_ids),
                 windows_written=0,
                 rows_read=0,
+                raw_docs_total=raw_docs_total,
+                window_docs_scanned=0,
                 feature_keys=[],
             )
             
@@ -119,10 +125,17 @@ class PreprocessService:
                     if not has_window_data:
                         continue
                     
-                    stats.rows_read += len(window_data)
+                    window_docs_scanned = len(window_data)
+                    stats.rows_read += window_docs_scanned
+                    stats.window_docs_scanned += window_docs_scanned
                     
                     signal_groups = self._group_by_signal(window_data)
                     features = self._calculate_features(signal_groups, aggregations)
+                    
+                    has_features = bool(features)
+                    if not has_features:
+                        continue
+                    
                     target = await self._calculate_target(
                         ingestion_id, subject_id, window_end, target_signal, db
                     )
@@ -210,19 +223,29 @@ class PreprocessService:
     def _generate_windows(
         self, min_ts: datetime, max_ts: datetime, window_size_sec: int, step_sec: int
     ) -> List[tuple[datetime, datetime]]:
-        """Generate windows for a time range."""
-        windows = []
-        window_start = min_ts
+        """Generate windows for a time range with aligned start and extended end."""
+        aligned_min_ts = self._align_timestamp_down(min_ts, step_sec)
+        extended_max_ts = self._extend_timestamp_for_last_window(max_ts, step_sec)
         
-        while window_start < max_ts:
+        windows = []
+        window_start = aligned_min_ts
+        
+        while window_start < extended_max_ts:
             window_end = window_start + timedelta(seconds=window_size_sec)
-            if window_end > max_ts:
-                window_end = max_ts
-            
             windows.append((window_start, window_end))
             window_start += timedelta(seconds=step_sec)
         
         return windows
+    
+    def _align_timestamp_down(self, timestamp: datetime, step_sec: int) -> datetime:
+        """Align timestamp down to step_sec boundary."""
+        total_seconds = int((timestamp - UNIX_EPOCH).total_seconds())
+        aligned_seconds = (total_seconds // step_sec) * step_sec
+        return UNIX_EPOCH + timedelta(seconds=aligned_seconds)
+    
+    def _extend_timestamp_for_last_window(self, timestamp: datetime, step_sec: int) -> datetime:
+        """Extend timestamp to ensure last timestamp is included in a window."""
+        return timestamp + timedelta(seconds=step_sec)
     
     async def _get_window_data(
         self,
@@ -232,28 +255,55 @@ class PreprocessService:
         window_end: datetime,
         db,
     ) -> List[Dict]:
-        """Get raw measurement data for a window."""
+        """Get raw measurement data for a window (end-exclusive)."""
         object_id = self._to_object_id(ingestion_id)
-        cursor = db.raw_measurements.find(
-            {
-                "ingestion_id": object_id,
-                "subject_id": subject_id,
-                "timestamp": {"$gte": window_start, "$lt": window_end},
-            }
-        )
+        query = {
+            "ingestion_id": object_id,
+            "subject_id": subject_id,
+            "timestamp": {"$gte": window_start, "$lt": window_end},
+        }
+        cursor = db.raw_measurements.find(query)
         data = await cursor.to_list(length=None)
         return data
     
     def _group_by_signal(self, window_data: List[Dict]) -> Dict[str, List[float]]:
-        """Group window data by signal_name."""
+        """Group window data by signal_name, filtering invalid values."""
         groups: Dict[str, List[float]] = {}
         for row in window_data:
-            signal_name = row["signal_name"]
-            value = row["value"]
+            signal_name = self._normalize_signal_name(row.get("signal_name", ""))
+            
+            if not signal_name:
+                continue
+            
+            value_float = self._parse_and_validate_value(row.get("value"))
+            if value_float is None:
+                continue
+            
             if signal_name not in groups:
                 groups[signal_name] = []
-            groups[signal_name].append(value)
+            groups[signal_name].append(value_float)
         return groups
+    
+    def _normalize_signal_name(self, signal_name: str) -> str:
+        """Normalize signal name by converting to string and stripping whitespace."""
+        if isinstance(signal_name, str):
+            return signal_name.strip()
+        return str(signal_name).strip()
+    
+    def _parse_and_validate_value(self, value) -> Optional[float]:
+        """Parse value to float and validate it is not NaN or Infinity."""
+        try:
+            value_float = float(value)
+            is_nan = value_float != value_float
+            is_positive_inf = value_float == float('inf')
+            is_negative_inf = value_float == float('-inf')
+            is_invalid = is_nan or is_positive_inf or is_negative_inf
+            
+            if is_invalid:
+                return None
+            return value_float
+        except (TypeError, ValueError):
+            return None
     
     def _calculate_features(
         self, signal_groups: Dict[str, List[float]], aggregations: List[str]
@@ -283,13 +333,13 @@ class PreprocessService:
         
         if aggregation == "mean":
             return mean(values)
-        elif aggregation == "std":
+        if aggregation == "std":
             return stdev(values) if has_multiple_values else 0.0
-        elif aggregation == "min":
+        if aggregation == "min":
             return min(values)
-        elif aggregation == "max":
+        if aggregation == "max":
             return max(values)
-        elif aggregation == "last":
+        if aggregation == "last":
             return values[-1]
         
         return None
