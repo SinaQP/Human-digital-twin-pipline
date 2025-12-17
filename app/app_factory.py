@@ -1,6 +1,9 @@
 """Application factory for creating and configuring the FastAPI app."""
 from fastapi import FastAPI
 
+from app.config import settings
+from app.database import connect_to_mongo, close_mongo_connection, initialize_indexes
+from app.modules.ingestion import module as ingestion_module
 
 def create_app() -> FastAPI:
     """
@@ -13,7 +16,18 @@ def create_app() -> FastAPI:
         version="1.0.0",
     )
 
-    # Register module routers here
-    # Example: app.include_router(example_module.router, prefix="/api/example", tags=["example"])
+    # Register module routers
+    app.include_router(ingestion_module.router, prefix="/api", tags=["ingestion"])
+
+    @app.on_event("startup")
+    async def startup_event():
+        """Initialize database connection and create indexes on startup."""
+        await connect_to_mongo(settings.mongodb_url, settings.mongodb_database)
+        await initialize_indexes()
+
+    @app.on_event("shutdown")
+    async def shutdown_event():
+        """Close database connection on shutdown."""
+        await close_mongo_connection()
 
     return app
