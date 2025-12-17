@@ -5,6 +5,7 @@ from app.config import settings
 from app.database import connect_to_mongo, close_mongo_connection, initialize_indexes
 from app.modules.ingestion import module as ingestion_module
 from app.modules.health import module as health_module
+from app.modules.preprocess import module as preprocess_module
 
 def create_app() -> FastAPI:
     """
@@ -20,6 +21,7 @@ def create_app() -> FastAPI:
     # Register module routers
     app.include_router(ingestion_module.router, prefix="/api", tags=["ingestion"])
     app.include_router(health_module.router, tags=["health"])
+    app.include_router(preprocess_module.router, prefix="/api", tags=["preprocess"])
 
     @app.on_event("startup")
     async def startup_event():

@@ -31,7 +31,7 @@ def to_ingestion_stats_schema(dto: IngestionStats) -> IngestionStatsSchema:
 
 def to_ingestion_dto(schema: Ingestion) -> IngestionOut:
     return IngestionOut(
-        id=schema._id,
+        id=schema.id,
         created_at=schema.created_at,
         filename=schema.filename,
         content_type=schema.content_type,
@@ -53,7 +53,7 @@ def from_ingestion_create(dto: IngestionCreate) -> Ingestion:
 
 def to_raw_measurement_dto(schema: RawMeasurement) -> RawMeasurementOut:
     return RawMeasurementOut(
-        id=schema._id,
+        id=schema.id,
         ingestion_id=schema.ingestion_id,
         subject_id=schema.subject_id,
         timestamp=schema.timestamp,

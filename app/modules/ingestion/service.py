@@ -95,7 +95,7 @@ class IngestionService:
             rows_read += 1
             
             measurement_dto = self._parse_csv_row_to_measurement(csv_row, ingestion_id)
-            
+            print(measurement_dto)
             if measurement_dto is None:
                 rows_failed += 1
                 continue
@@ -170,7 +170,13 @@ class IngestionService:
     
     def _convert_measurement_to_dict(self, measurement_dto: RawMeasurementCreate) -> dict:
         measurement_schema = from_raw_measurement_create(measurement_dto)
-        return measurement_schema.model_dump(by_alias=True, exclude_none=True)
+        measurement_dict = measurement_schema.model_dump(by_alias=True, exclude_none=True)
+        
+        from bson import ObjectId
+        if "ingestion_id" in measurement_dict:
+            measurement_dict["ingestion_id"] = ObjectId(str(measurement_dict["ingestion_id"]))
+        
+        return measurement_dict
     
     async def _insert_batch(
         self,

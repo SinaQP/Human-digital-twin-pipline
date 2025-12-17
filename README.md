@@ -22,8 +22,7 @@ app/
     └── <module_name>/
         ├── module.py    # Module router registration
         ├── controller.py
-        ├── service.py
-        ├── repository.py
+        ├── service.py        
         └── schemas.py
 ```
 

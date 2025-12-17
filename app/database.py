@@ -48,16 +48,34 @@ async def initialize_indexes():
     # Indexes for raw_measurements collection
     raw_measurements = db.raw_measurements
     
-    # Compound index on (subject_id, timestamp)
+    # Compound index on (ingestion_id, subject_id, timestamp) - optimal for preprocessing queries
     await raw_measurements.create_index(
-        [("subject_id", 1), ("timestamp", 1)],
-        name="subject_timestamp_idx"
+        [("ingestion_id", 1), ("subject_id", 1), ("timestamp", 1)],
+        name="ingestion_subject_timestamp_idx"
     )
     
-    # Index on ingestion_id
+    # Index on ingestion_id (for distinct queries)
     await raw_measurements.create_index(
         [("ingestion_id", 1)],
         name="ingestion_id_idx"
+    )
+    
+    # Indexes for processed_windows collection
+    processed_windows = db.processed_windows
+    
+    # Compound index on (ingestion_id, subject_id, window_start)
+    await processed_windows.create_index(
+        [("ingestion_id", 1), ("subject_id", 1), ("window_start", 1)],
+        name="ingestion_subject_window_idx"
+    )
+    
+    # Indexes for preprocess_jobs collection
+    preprocess_jobs = db.preprocess_jobs
+    
+    # Compound index on (ingestion_id, created_at)
+    await preprocess_jobs.create_index(
+        [("ingestion_id", 1), ("created_at", 1)],
+        name="ingestion_created_at_idx"
     )
     
     print("MongoDB indexes initialized successfully")
