@@ -476,6 +476,7 @@ class TrainingService:
             )
             
             model_dict = model_schema.model_dump(by_alias=True, exclude_none=True)
+            model_dict["_id"] = model_id
             model_dict["ingestion_id"] = self._to_object_id(ingestion_id)
             model_dict["preprocess_job_id"] = preprocess_job_object_id
             await db.models.insert_one(model_dict)
@@ -549,6 +550,55 @@ class TrainingService:
                 }
             }
         )
+    
+    async def predict(self, model_id: PyObjectId, features: Dict[str, float]) -> Tuple[float, str]:
+        """
+        Make a prediction using a trained model.
+        
+        Args:
+            model_id: Model ID
+            features: Feature dictionary with key-value pairs
+            
+        Returns:
+            Tuple of (prediction, target_key)
+            
+        Raises:
+            ValueError: If model not found or artifact file not found
+        """
+        db = get_database()
+        model_object_id = self._to_object_id(model_id)
+        model_dict = await db.models.find_one({"_id": model_object_id})
+        
+        if model_dict is None:
+            raise ValueError(f"Model not found: {model_id}")
+        
+        model_schema = Model(**model_dict)
+        feature_keys = model_schema.feature_keys
+        target_key = model_schema.target_key
+        artifact_path = model_schema.artifact_path
+        
+        if not os.path.exists(artifact_path):
+            raise ValueError(f"Model artifact not found: {artifact_path}")
+        
+        model = joblib.load(artifact_path)
+        X = self._build_X_from_features(features, feature_keys)
+        prediction = model.predict(X)[0]
+        
+        return float(prediction), target_key
+    
+    def _build_X_from_features(self, features: Dict[str, float], feature_keys: List[str]) -> List[List[float]]:
+        """
+        Build X matrix from features dictionary using feature_keys order.
+        
+        Args:
+            features: Feature dictionary
+            feature_keys: Ordered list of feature keys
+            
+        Returns:
+            X matrix (2D list with single row)
+        """
+        row = [features.get(key, 0.0) for key in feature_keys]
+        return [row]
 
 
 def get_training_service() -> TrainingService:

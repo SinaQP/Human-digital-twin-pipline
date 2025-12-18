@@ -1,6 +1,6 @@
 """API DTOs (Data Transfer Objects) for training module."""
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, Dict
 from pydantic import Field
 from app.common.types import PyObjectId
 from app.common.dtos import MongoDTO, WithId
@@ -100,3 +100,14 @@ class PrepareDatasetResponse(MongoDTO):
     train_rows: int = Field(..., description="Number of training rows", examples=[48])
     test_rows: int = Field(..., description="Number of test rows", examples=[12])
     status: str = Field(..., description="Job status after preparation", examples=["prepared"])
+
+
+class PredictRequest(MongoDTO):
+    """DTO for model prediction request."""
+    features: Dict[str, float] = Field(..., description="Feature dictionary with key-value pairs", examples=[{"HR_mean": 75.5, "HR_std": 5.2, "EDA_mean": 2.1}])
+
+
+class PredictResponse(MongoDTO):
+    """DTO for model prediction response."""
+    prediction: float = Field(..., description="Predicted value", examples=[78.3])
+    target_key: str = Field(..., description="Target key used for prediction", examples=["HR_next"])

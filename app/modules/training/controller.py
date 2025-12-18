@@ -1,7 +1,7 @@
 """Controller for training module routes."""
 from fastapi import APIRouter, HTTPException
 from app.modules.training import service
-from app.modules.training.dtos import TrainRunRequest, TrainRunResponse, TrainingJobOut, PrepareDatasetResponse, ModelOut
+from app.modules.training.dtos import TrainRunRequest, TrainRunResponse, TrainingJobOut, PrepareDatasetResponse, ModelOut, PredictRequest, PredictResponse
 from app.modules.training.constants import JOB_STATUS_PREPARED
 from app.common.types import PyObjectId
 
@@ -116,3 +116,30 @@ async def get_model(model_id: str) -> ModelOut:
         raise HTTPException(status_code=404, detail=f"Model not found: {model_id}")
     
     return model
+
+
+@router.post(
+    "/models/{model_id}/predict",
+    response_model=PredictResponse,
+    summary="Make prediction using model",
+    description="Make a prediction using the trained model with provided features",
+    tags=["training"]
+)
+async def predict(model_id: str, request: PredictRequest) -> PredictResponse:
+    try:
+        model_object_id = PyObjectId(model_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid model ID format")
+    
+    training_service = service.get_training_service()
+    
+    try:
+        prediction, target_key = await training_service.predict(model_object_id, request.features)
+        return PredictResponse(
+            prediction=prediction,
+            target_key=target_key
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
