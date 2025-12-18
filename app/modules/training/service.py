@@ -1,9 +1,14 @@
 """Service layer for training business logic and data access."""
+import os
+import math
 from typing import Optional, List, Dict, Tuple
 from datetime import datetime
 from bson import ObjectId
+from sklearn.linear_model import Ridge
+from sklearn.metrics import mean_absolute_error, mean_squared_error
+import joblib
 from app.database import get_database
-from app.modules.training.schemas import TrainingJob, Model, TrainingJobConfig, TrainingJobStats, TrainingJobMetrics
+from app.modules.training.schemas import TrainingJob, Model, TrainingJobConfig, TrainingJobStats, TrainingJobMetrics, ModelMetrics
 from app.modules.training.dtos import (
     TrainingJobCreate, 
     TrainingJobOut, 
@@ -400,6 +405,149 @@ class TrainingService:
         await db.training_jobs.update_one(
             {"_id": job_object_id},
             {"$set": update_data}
+        )
+    
+    async def train_model(self, job_id: PyObjectId) -> PyObjectId:
+        """
+        Train a model for the given training job.
+        
+        Args:
+            job_id: Training job ID
+            
+        Returns:
+            Model ID of the trained model
+            
+        Raises:
+            ValueError: If training job status is not 'prepared' or other validation errors
+        """
+        db = get_database()
+        job_object_id = self._to_object_id(job_id)
+        job_dict = await db.training_jobs.find_one({"_id": job_object_id})
+        
+        if job_dict is None:
+            raise ValueError(f"Training job not found: {job_id}")
+        
+        training_job = TrainingJob(**job_dict)
+        is_prepared = training_job.status == JOB_STATUS_PREPARED
+        if not is_prepared:
+            raise ValueError(f"Training job status must be 'prepared', but got '{training_job.status}'")
+        
+        await self._update_training_job_status(db, job_object_id, JOB_STATUS_RUNNING)
+        
+        try:
+            ingestion_id = training_job.ingestion_id
+            target_key = training_job.config.target_key
+            train_ratio = training_job.config.train_ratio
+            model_type = training_job.config.model_type
+            
+            preprocess_job_object_id = self._to_object_id(training_job.preprocess_job_id)
+            preprocess_job_doc = await db.preprocess_jobs.find_one({"_id": preprocess_job_object_id})
+            
+            if preprocess_job_doc is None:
+                raise ValueError(f"Preprocess job not found: {training_job.preprocess_job_id}")
+            
+            preprocess_stats = preprocess_job_doc.get("stats", {})
+            feature_keys = preprocess_stats.get("feature_keys", [])
+            
+            valid_windows = await self._load_valid_windows(ingestion_id, target_key)
+            train_windows, test_windows = self._split_windows_per_subject(valid_windows, train_ratio)
+            
+            X_train, y_train = self._build_X_and_y(train_windows, feature_keys)
+            X_test, y_test = self._build_X_and_y(test_windows, feature_keys)
+            
+            model = self._train_ridge_model(X_train, y_train)
+            
+            y_pred = model.predict(X_test)
+            mae = mean_absolute_error(y_test, y_pred)
+            rmse = math.sqrt(mean_squared_error(y_test, y_pred))
+            
+            model_id = ObjectId()
+            artifact_path = self._save_model_artifact(model, model_id)
+            
+            model_schema = Model(
+                id=model_id,
+                ingestion_id=ingestion_id,
+                preprocess_job_id=training_job.preprocess_job_id,
+                model_type=model_type,
+                feature_keys=feature_keys,
+                target_key=target_key,
+                metrics=ModelMetrics(mae=mae, rmse=rmse),
+                artifact_path=artifact_path
+            )
+            
+            model_dict = model_schema.model_dump(by_alias=True, exclude_none=True)
+            model_dict["ingestion_id"] = self._to_object_id(ingestion_id)
+            model_dict["preprocess_job_id"] = preprocess_job_object_id
+            await db.models.insert_one(model_dict)
+            
+            await self._update_training_job_after_training(
+                db, job_object_id, PyObjectId(model_id), mae, rmse
+            )
+            
+            return PyObjectId(model_id)
+            
+        except Exception as e:
+            await self._update_training_job_status(db, job_object_id, JOB_STATUS_FAILED, str(e))
+            raise
+    
+    def _train_ridge_model(self, X_train: List[List[float]], y_train: List[float]) -> Ridge:
+        """
+        Train a Ridge regression model.
+        
+        Args:
+            X_train: Training features matrix
+            y_train: Training target vector
+            
+        Returns:
+            Trained Ridge model
+        """
+        alpha = 1.0
+        model = Ridge(alpha=alpha)
+        model.fit(X_train, y_train)
+        return model
+    
+    def _save_model_artifact(self, model: Ridge, model_id: ObjectId) -> str:
+        """
+        Save model as artifact file.
+        
+        Args:
+            model: Trained model
+            model_id: Model ID for filename
+            
+        Returns:
+            Artifact file path
+        """
+        artifacts_dir = "artifacts/models"
+        os.makedirs(artifacts_dir, exist_ok=True)
+        
+        artifact_path = os.path.join(artifacts_dir, f"{model_id}.joblib")
+        joblib.dump(model, artifact_path)
+        
+        return artifact_path
+    
+    async def _update_training_job_after_training(
+        self, db, job_object_id: ObjectId, model_id: PyObjectId, mae: float, rmse: float
+    ) -> None:
+        """
+        Update training job after successful training.
+        
+        Args:
+            db: Database instance
+            job_object_id: Training job ObjectId
+            model_id: Trained model ID
+            mae: Mean Absolute Error
+            rmse: Root Mean Squared Error
+        """
+        metrics = TrainingJobMetrics(mae=mae, rmse=rmse)
+        await db.training_jobs.update_one(
+            {"_id": job_object_id},
+            {
+                "$set": {
+                    "status": JOB_STATUS_DONE,
+                    "metrics": metrics.model_dump(),
+                    "model_id": self._to_object_id(model_id)
+                }
+            }
         )
 
 

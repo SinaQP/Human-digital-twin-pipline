@@ -1,6 +1,6 @@
 """Database schemas for training module (MongoDB documents)."""
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List, Dict
 from bson import ObjectId
 from pydantic import BaseModel, Field, ConfigDict
 from app.common.types import PyObjectId
@@ -45,10 +45,23 @@ class TrainingJob(BaseModel):
     )
 
 
+class ModelMetrics(BaseModel):
+    """Metrics schema for models."""
+    mae: Optional[float] = None
+    rmse: Optional[float] = None
+
+
 class Model(BaseModel):
-    """MongoDB document schema for model records (empty for now, will be filled in next stage)."""
+    """MongoDB document schema for model records."""
     id: Optional[PyObjectId] = Field(default=None, alias="_id")
     created_at: datetime = Field(default_factory=datetime.utcnow)
+    ingestion_id: PyObjectId = Field(..., description="Reference to ingestion record")
+    preprocess_job_id: PyObjectId = Field(..., description="Reference to preprocess job record")
+    model_type: str = Field(..., description="Model type", examples=["ridge", "linear"])
+    feature_keys: List[str] = Field(default_factory=list, description="Ordered list of feature keys")
+    target_key: str = Field(..., description="Target key for prediction", examples=["HR_next"])
+    metrics: ModelMetrics = Field(default_factory=ModelMetrics, description="Model metrics")
+    artifact_path: str = Field(..., description="Path to saved model artifact", examples=["artifacts/models/6570a1b2c3d4e5f6a7b8c9d0.joblib"])
     
     model_config = ConfigDict(
         populate_by_name=True,

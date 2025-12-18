@@ -64,9 +64,21 @@ def from_model_create(dto: ModelCreate) -> Model:
 
 
 def to_model_out(schema: Model) -> ModelOut:
+    from app.modules.training.dtos import ModelMetrics as ModelMetricsDTO
+    
     return ModelOut(
         id=schema.id,
-        created_at=schema.created_at
+        created_at=schema.created_at,
+        ingestion_id=schema.ingestion_id,
+        preprocess_job_id=schema.preprocess_job_id,
+        model_type=schema.model_type,
+        feature_keys=schema.feature_keys,
+        target_key=schema.target_key,
+        metrics=ModelMetricsDTO(
+            mae=schema.metrics.mae,
+            rmse=schema.metrics.rmse
+        ),
+        artifact_path=schema.artifact_path
     )
 
 

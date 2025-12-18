@@ -1,7 +1,7 @@
 """Controller for training module routes."""
 from fastapi import APIRouter, HTTPException
 from app.modules.training import service
-from app.modules.training.dtos import TrainRunRequest, TrainRunResponse, TrainingJobOut, PrepareDatasetResponse
+from app.modules.training.dtos import TrainRunRequest, TrainRunResponse, TrainingJobOut, PrepareDatasetResponse, ModelOut
 from app.modules.training.constants import JOB_STATUS_PREPARED
 from app.common.types import PyObjectId
 
@@ -70,3 +70,49 @@ async def prepare_dataset(training_job_id: str) -> PrepareDatasetResponse:
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post(
+    "/train/jobs/{training_job_id}/train",
+    response_model=dict,
+    summary="Train model for training job",
+    description="Train a Ridge regression model for the given training job",
+    tags=["training"]
+)
+async def train_model_endpoint(training_job_id: str) -> dict:
+    try:
+        job_object_id = PyObjectId(training_job_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid training job ID format")
+    
+    training_service = service.get_training_service()
+    
+    try:
+        model_id = await training_service.train_model(job_object_id)
+        return {"model_id": str(model_id), "status": "done"}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get(
+    "/models/{model_id}",
+    response_model=ModelOut,
+    summary="Get model metadata",
+    description="Retrieve model metadata including metrics, feature keys, and artifact path",
+    tags=["training"]
+)
+async def get_model(model_id: str) -> ModelOut:
+    try:
+        model_object_id = PyObjectId(model_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid model ID format")
+    
+    training_service = service.get_training_service()
+    
+    model = await training_service.get_model(model_object_id)
+    if model is None:
+        raise HTTPException(status_code=404, detail=f"Model not found: {model_id}")
+    
+    return model

@@ -1,6 +1,6 @@
 """API DTOs (Data Transfer Objects) for training module."""
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List
 from pydantic import Field
 from app.common.types import PyObjectId
 from app.common.dtos import MongoDTO, WithId
@@ -47,19 +47,31 @@ class TrainingJobOut(WithId, TrainingJobBase):
     error: Optional[str] = Field(default=None, description="Error message if job failed", examples=[None])
 
 
+class ModelMetrics(MongoDTO):
+    """Metrics DTO for models (nested DTO)."""
+    mae: Optional[float] = Field(default=None, description="Mean Absolute Error", examples=[2.5])
+    rmse: Optional[float] = Field(default=None, description="Root Mean Squared Error", examples=[3.2])
+
+
 class ModelBase(MongoDTO):
-    """Base DTO containing shared fields for Model (empty for now)."""
-    pass
+    """Base DTO containing shared fields for Model."""
+    ingestion_id: PyObjectId = Field(..., description="Reference to ingestion record", examples=["507f1f77bcf86cd799439011"])
+    preprocess_job_id: PyObjectId = Field(..., description="Reference to preprocess job record", examples=["507f1f77bcf86cd799439012"])
+    model_type: str = Field(..., description="Model type", examples=["ridge", "linear"])
+    feature_keys: List[str] = Field(default_factory=list, description="Ordered list of feature keys", examples=[["HR_mean", "HR_std", "EDA_mean"]])
+    target_key: str = Field(..., description="Target key for prediction", examples=["HR_next"])
 
 
 class ModelCreate(ModelBase):
-    """DTO for creating a model (empty for now)."""
+    """DTO for creating a model (not used in current API)."""
     pass
 
 
 class ModelOut(WithId, ModelBase):
-    """DTO for model responses (empty for now)."""
+    """DTO for model responses."""
     created_at: datetime = Field(..., description="Model creation timestamp")
+    metrics: ModelMetrics = Field(..., description="Model metrics")
+    artifact_path: str = Field(..., description="Path to saved model artifact", examples=["artifacts/models/6570a1b2c3d4e5f6a7b8c9d0.joblib"])
 
 
 class TrainRunRequestBase(MongoDTO):
