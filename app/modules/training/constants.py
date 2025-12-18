@@ -2,6 +2,7 @@
 
 JOB_STATUS_QUEUED = "queued"
 JOB_STATUS_RUNNING = "running"
+JOB_STATUS_PREPARED = "prepared"
 JOB_STATUS_DONE = "done"
 JOB_STATUS_FAILED = "failed"
 

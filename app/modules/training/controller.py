@@ -1,7 +1,8 @@
 """Controller for training module routes."""
 from fastapi import APIRouter, HTTPException
 from app.modules.training import service
-from app.modules.training.dtos import TrainRunRequest, TrainRunResponse, TrainingJobOut
+from app.modules.training.dtos import TrainRunRequest, TrainRunResponse, TrainingJobOut, PrepareDatasetResponse
+from app.modules.training.constants import JOB_STATUS_PREPARED
 from app.common.types import PyObjectId
 
 router = APIRouter()
@@ -42,3 +43,30 @@ async def get_training_job(training_job_id: str) -> TrainingJobOut:
         return await training_service.get_training_job(job_object_id)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post(
+    "/train/jobs/{training_job_id}/prepare",
+    response_model=PrepareDatasetResponse,
+    summary="Prepare dataset for training",
+    description="Prepare dataset by loading windows, building X/y, and splitting into train/test sets",
+    tags=["training"]
+)
+async def prepare_dataset(training_job_id: str) -> PrepareDatasetResponse:
+    try:
+        job_object_id = PyObjectId(training_job_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid training job ID format")
+    
+    training_service = service.get_training_service()
+    
+    try:
+        train_rows, test_rows = await training_service.prepare_dataset(job_object_id)
+        return PrepareDatasetResponse(
+            job_id=job_object_id,
+            train_rows=train_rows,
+            test_rows=test_rows,
+            status=JOB_STATUS_PREPARED
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))

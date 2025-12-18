@@ -80,3 +80,11 @@ class TrainRunResponse(MongoDTO):
     """DTO for training job creation response."""
     training_job_id: PyObjectId = Field(..., description="ID of the created training job", examples=["6570a1b2c3d4e5f6a7b8c9d0"])
     status: str = Field(..., description="Initial job status", examples=["queued"])
+
+
+class PrepareDatasetResponse(MongoDTO):
+    """DTO for dataset preparation response."""
+    job_id: PyObjectId = Field(..., description="Training job ID", examples=["6570a1b2c3d4e5f6a7b8c9d0"])
+    train_rows: int = Field(..., description="Number of training rows", examples=[48])
+    test_rows: int = Field(..., description="Number of test rows", examples=[12])
+    status: str = Field(..., description="Job status after preparation", examples=["prepared"])
