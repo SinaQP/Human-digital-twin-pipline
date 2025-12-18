@@ -42,4 +42,6 @@ venv.bak/
 .DS_Store
 Thumbs.db
 
-artifacts/
+artifacts/models/*.joblib
+
+
