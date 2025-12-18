@@ -6,6 +6,7 @@ from app.database import connect_to_mongo, close_mongo_connection, initialize_in
 from app.modules.ingestion import module as ingestion_module
 from app.modules.health import module as health_module
 from app.modules.preprocess import module as preprocess_module
+from app.modules.training import module as training_module
 
 def create_app() -> FastAPI:
     """
@@ -22,6 +23,7 @@ def create_app() -> FastAPI:
     app.include_router(ingestion_module.router, prefix="/api", tags=["ingestion"])
     app.include_router(health_module.router, tags=["health"])
     app.include_router(preprocess_module.router, prefix="/api", tags=["preprocess"])
+    app.include_router(training_module.router, prefix="/api", tags=["training"])
 
     @app.on_event("startup")
     async def startup_event():

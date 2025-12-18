@@ -78,4 +78,25 @@ async def initialize_indexes():
         name="ingestion_created_at_idx"
     )
     
+    # Indexes for training_jobs collection
+    training_jobs = db.training_jobs
+    
+    # Compound index on (ingestion_id, preprocess_job_id, created_at)
+    await training_jobs.create_index(
+        [("ingestion_id", 1), ("preprocess_job_id", 1), ("created_at", 1)],
+        name="ingestion_preprocess_created_at_idx"
+    )
+    
+    # Index on status (for querying jobs by status)
+    await training_jobs.create_index(
+        [("status", 1)],
+        name="status_idx"
+    )
+    
+    # Index on model_id (for linking models to jobs)
+    await training_jobs.create_index(
+        [("model_id", 1)],
+        name="model_id_idx"
+    )
+    
     print("MongoDB indexes initialized successfully")
